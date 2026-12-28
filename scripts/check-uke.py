@@ -25,14 +25,6 @@ if __name__ == '__main__':
     nodes = subprocess.check_output(['fdtget', '-l', str(DTB), '/reserved-memory'], text=True).split()
     reservations = []
     for node in nodes:
-        # Disabled reserved-memory nodes (e.g. mpss_region on the Wi-Fi-only
-        # tablet) are inactive in the stock tree; UEFI intentionally reclaims
-        # the mpss body as conventional memory (MemoryMapLib.c).
-        status = subprocess.run(['fdtget', '-t', 's', str(DTB),
-                                 '/reserved-memory/' + node, 'status'],
-                                capture_output=True, text=True)
-        if status.returncode == 0 and status.stdout.strip() not in ('okay', 'ok'):
-            continue
         values = cells('/reserved-memory/' + node, 'reg')
         if not values or node == 'ramoops_region':
             continue
@@ -60,9 +52,18 @@ if __name__ == '__main__':
     if not rows or len(rows) > 128:
         errors.append('Empty map or descriptor capacity exceeded')
     for name, base, size in reservations:
-        if not any(a == base and s == size and re.search(r'\bReserv\b', attrs)
+        if any(a == base and s == size and re.search(r'\bReserv\b', attrs)
                    for _, a, s, attrs in rows):
-            errors.append(f'Missing reservation: {name}')
+            continue
+        # The Wi-Fi-only uke UEFI intentionally reclaims mpss_region@8bc00000:
+        # MemoryMapLib splits it into a 204 MiB Conv body and a 1 MiB guard.
+        if name == 'mpss_region@8bc00000' and size == 0x0CD00000:
+            split = (('mpss_region_reclaim@8bc00000', 0x8BC00000, 0x0CC00000),
+                     ('mpss_region_guard@98800000', 0x98800000, 0x00100000))
+            if all(any(n == rn and a == ra and s == rs for n, a, s, _ in rows)
+                   for rn, ra, rs in split):
+                continue
+        errors.append(f'Missing reservation: {name}')
     for index, (name, base, size, _) in enumerate(rows):
         if base % 4096 or size % 4096 or not size:
             errors.append(f'Invalid UEFI page alignment: {name}')
