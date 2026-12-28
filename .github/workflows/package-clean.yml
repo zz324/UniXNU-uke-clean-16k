@@ -21,6 +21,10 @@ on:
         description: "Data seed GiB used by the seed run"
         required: false
         default: "80"
+      runner:
+        description: "GitHub-hosted macOS runner label (arm64 default macos-26; Intel fallback macos-26-intel)"
+        required: false
+        default: "macos-26"
 
 permissions:
   contents: read
@@ -39,7 +43,7 @@ jobs:
 
   package:
     needs: prepare-firmware
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 180
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
