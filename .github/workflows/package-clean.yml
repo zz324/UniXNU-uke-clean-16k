@@ -263,9 +263,6 @@ jobs:
           rm -f /tmp/unixnu.toml
           mcopy -i "$UKE_OUT_DIR/payload/payload.img" ::/EFI/UniXNU/unixnu.toml /tmp/unixnu.toml
           cat /tmp/unixnu.toml
-          mkdir -p "$UKE_OUT_DIR/tree/build/uke"
-          cp "$UKE_OUT_DIR/device-tree/hardware.dtb" "$UKE_OUT_DIR/tree/build/uke/uke.dtb"
-          test -f "$UKE_OUT_DIR/tree/build/uke/uke.dtb"
 
       - name: Download original stock vendor_boot_a.img
         run: |
@@ -277,6 +274,24 @@ jobs:
           echo "stock vendor_boot_a.img size=$size"
           test "$size" = "100663296"
           shasum -a 256 stock/vendor_boot_a.img | tee /tmp/stock-vendor_boot.sha256
+          python3 - <<'PY'
+          import os, pathlib, struct
+          data = pathlib.Path('stock/vendor_boot_a.img').read_bytes()
+          assert data[:8] == b'VNDRBOOT', 'vendor_boot magic missing'
+          version, page = struct.unpack_from('<2I', data, 8)
+          assert version == 4 and page == 4096, (version, page)
+          ramdisk_size = struct.unpack_from('<I', data, 24)[0]
+          dtb_size = struct.unpack_from('<I', data, 2100)[0]
+          dtb_start = (page + ramdisk_size + page - 1) // page * page
+          dtb = data[dtb_start:dtb_start + dtb_size]
+          assert len(dtb) == dtb_size and dtb[:4] == b'\xd0\x0d\xfe\xed', 'invalid stock DTB'
+          out = pathlib.Path(os.environ['UKE_OUT_DIR']) / 'tree/build/uke/uke.dtb'
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_bytes(dtb)
+          print(f'extracted stock vendor_boot DTB {dtb_size} bytes -> {out}')
+          PY
+          test -f "$UKE_OUT_DIR/tree/build/uke/uke.dtb"
+          fdtget -l "$UKE_OUT_DIR/tree/build/uke/uke.dtb" /reserved-memory >/dev/null
 
       - name: Build vendor_boot.img (official README 2.5 command)
         working-directory: UniXNU
