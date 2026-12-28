@@ -174,6 +174,29 @@ jobs:
                   print('already patched / anchor absent:', name)
           PY
 
+      - name: Allow M cluster type in clean core ADT generator
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('UniXNU/scripts/unixnu/devicetree.py')
+          s = p.read_text()
+          old = ("            # XNU reads the cluster type as an integer character: 'E' or 'P'.\n"
+                 "            kind = entry.strings('unixnu,cluster-type')\n"
+                 "            if kind not in (['E'], ['P']):\n"
+                 "                raise Error(f'{entry.name}: unixnu,cluster-type must be \"E\" or \"P\"')\n")
+          new = ("            # XNU reads the cluster type as an integer character: 'E', 'M' or 'P'.\n"
+                 "            kind = entry.strings('unixnu,cluster-type')\n"
+                 "            if kind not in (['E'], ['M'], ['P']):\n"
+                 "                raise Error(f'{entry.name}: unixnu,cluster-type must be \"E\", \"M\" or \"P\"')\n")
+          if old in s:
+              p.write_text(s.replace(old, new, 1))
+              print('patched:', p)
+          elif new in s:
+              print('already patched:', p)
+          else:
+              raise SystemExit('cluster-type validation block not found')
+          PY
+
       - name: Fetch Apple references
         working-directory: UniXNU
         run: |
