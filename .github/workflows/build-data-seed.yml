@@ -61,6 +61,12 @@ jobs:
       - name: Host tools
         run: brew install openssl@3 ipsw
 
+      - name: Fetch the SM7675 SoC layer into core cache
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          ./unixnu fetch sm7675 -D ../UniXNU-uke
+
       - name: Fetch the macOS 27.3 OS member
         working-directory: UniXNU
         run: |
