@@ -309,6 +309,37 @@ jobs:
         working-directory: UniXNU
         run: |
           set -euo pipefail
+          # The clean checkout has no proprietary Binaries/uke (extracted from the
+          # tablet's stock uefi_a.img). Keep the repo's open-source UkeButtonsDxe
+          # only (UKE_VENDOR_BUTTONS=0) and gate SecParti.cfg on UKE_VENDOR_HW,
+          # matching the two clean-build changes in upstream PR TongHuaQWQ/uefi-uke#7.
+          python3 - <<'PY'
+          from pathlib import Path
+          dsc = Path('../uefi-uke/Platforms/Xiaomi/ukePkg/uke.dsc')
+          s = dsc.read_text()
+          old = '  UKE_VENDOR_BUTTONS             = 1\n'
+          assert old in s, 'UKE_VENDOR_BUTTONS default not found in uke.dsc'
+          dsc.write_text(s.replace(old, '  UKE_VENDOR_BUTTONS             = 0\n', 1))
+          raw = Path('../uefi-uke/Platforms/Xiaomi/ukePkg/Include/RAW.inc')
+          r = raw.read_text()
+          old_raw = '''// Board raw files must come from uke firmware, not QRD8550.
+            FILE FREEFORM = A1E235DE-E825-4591-9623-C43175811826 {
+              SECTION UI = "SecParti.cfg"
+              SECTION RAW = Binaries/uke/RawFiles/SecParti.cfg
+            }
+          '''
+          new_raw = '''// Board raw files must come from uke firmware, not QRD8550.
+          !if $(UKE_VENDOR_HW) == 1
+            FILE FREEFORM = A1E235DE-E825-4591-9623-C43175811826 {
+              SECTION UI = "SecParti.cfg"
+              SECTION RAW = Binaries/uke/RawFiles/SecParti.cfg
+            }
+          !endif
+          '''
+          assert old_raw in r, 'RAW.inc SecParti.cfg block not found'
+          raw.write_text(r.replace(old_raw, new_raw, 1))
+          print('UEFI: UKE_VENDOR_BUTTONS=0, SecParti.cfg gated by UKE_VENDOR_HW')
+          PY
           ./unixnu build firmware -D ../UniXNU-uke --uefi ../uefi-uke --target DEBUG
 
       - name: Build boot.img (official README 2.6 command)
