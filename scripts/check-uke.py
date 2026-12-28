@@ -25,6 +25,14 @@ if __name__ == '__main__':
     nodes = subprocess.check_output(['fdtget', '-l', str(DTB), '/reserved-memory'], text=True).split()
     reservations = []
     for node in nodes:
+        # Disabled reserved-memory nodes (e.g. mpss_region on the Wi-Fi-only
+        # tablet) are inactive in the stock tree; UEFI intentionally reclaims
+        # the mpss body as conventional memory (MemoryMapLib.c).
+        status = subprocess.run(['fdtget', '-t', 's', str(DTB),
+                                 '/reserved-memory/' + node, 'status'],
+                                capture_output=True, text=True)
+        if status.returncode == 0 and status.stdout.strip() not in ('okay', 'ok'):
+            continue
         values = cells('/reserved-memory/' + node, 'reg')
         if not values or node == 'ramoops_region':
             continue
