@@ -259,6 +259,9 @@ jobs:
           rm -f /tmp/unixnu.toml
           mcopy -i "$UKE_OUT_DIR/payload/payload.img" ::/EFI/UniXNU/unixnu.toml /tmp/unixnu.toml
           cat /tmp/unixnu.toml
+          mkdir -p "$UKE_OUT_DIR/tree/build/uke"
+          cp "$UKE_OUT_DIR/device-tree/hardware.dtb" "$UKE_OUT_DIR/tree/build/uke/uke.dtb"
+          test -f "$UKE_OUT_DIR/tree/build/uke/uke.dtb"
 
       - name: Download original stock vendor_boot_a.img
         run: |
@@ -295,6 +298,7 @@ jobs:
           set -euo pipefail
           ./unixnu bootimg -D ../UniXNU-uke \
             --uefi ../uefi-uke \
+            --dtb "$UKE_OUT_DIR/tree/build/uke/uke.dtb" \
             --ramdisk none \
             -o "$UKE_OUT_DIR/boot.img"
           test -f "$UKE_OUT_DIR/boot.img"
