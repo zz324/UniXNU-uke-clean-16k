@@ -582,7 +582,7 @@ size_mib = 80
 # file first. See docs/11 §27 and docs/13 §5.
 compress_kernel = true
 loader = "firmware"
-title = "macOS 27.3 (26C5035r) - self-built 4K XNU"
+title = "macOS 27.3 (26C5035r) - Native 16K XNU"
 # The firmware's Tools menu: without it the payload carries no Tools entry and the Advanced Logger QR
 # exporter (Driver/AdvancedLogDxe) has no way in. payload.py:243 emits the entry only when this is set.
 tools = true

@@ -135,6 +135,10 @@ jobs:
         working-directory: UniXNU-uke
         run: python3 scripts/check-core-contract.py --core ../UniXNU
 
+      - name: Check the native 16K contract of this board
+        working-directory: UniXNU-uke
+        run: python3 scripts/check-16k-contract.py
+
       # Cheap guard against an expensive failure: patches/xnu/series applies the *copies* in patches/xnu/,
       # while the component owns the originals under package/qcom-usb-debug/patches/. A fix written in one
       # place only is invisible until the kernel compile dies on it, eight minutes into the link step
