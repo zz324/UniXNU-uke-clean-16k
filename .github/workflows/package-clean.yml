@@ -247,17 +247,20 @@ jobs:
           EOF
           sed -E 's/(trust_cache|data_ramdisk) = ".*"$/\1 = "<private path>"/' UniXNU/unixnu.local.toml
 
-      - name: Build payload (official README 2.5 command)
+      - name: Build payload (hardware-verified bring-up boot args)
         working-directory: UniXNU
         run: |
           set -euo pipefail
+          # Match docs/BRINGUP-MACOS27-UKE-20261219.md stable boot args:
+          # -v and -uketextconsole are mandatory (without them XNU resets before console),
+          # native-ufs-mcq=0 avoids the UFS 4.0 MCQ incompatibility, bluetooth=0 overrides
+          # board.toml's bluetooth=1 (known 5/5 hard hang); do not pass sep=3 / acm=3 here.
           ./unixnu build payload -D ../UniXNU-uke \
             --kernel-arg gpu-metal=2 \
-            --kernel-arg dpu-ubwc=2 \
-            --kernel-arg acm=3 \
-            --kernel-arg sep=3 \
-            --kernel-arg gunyah-probe=1 \
-            --kernel-arg gunyah-cma-mb=2048
+            --kernel-arg native-ufs-mcq=0 \
+            --kernel-arg=-v \
+            --kernel-arg=-uketextconsole \
+            --kernel-arg bluetooth=0
           test -f "$UKE_OUT_DIR/payload/payload.img"
           ls -lh "$UKE_OUT_DIR/payload/payload.img"
           rm -f /tmp/unixnu.toml
