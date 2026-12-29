@@ -207,16 +207,27 @@ jobs:
           set -euo pipefail
           ./unixnu fetch xnu libplatform libdispatch AvailabilityVersions libpthread corecrypto-2023 IOStorageFamily -D ../UniXNU-uke
 
-      - name: Fetch StaticTrustCache from the target IPSW
+      - name: Fetch and bundle trust caches from the target IPSW
         working-directory: UniXNU
         run: |
           set -euo pipefail
-          ./unixnu ipsw fetch -D ../UniXNU-uke StaticTrustCache | tee /tmp/trustcache.txt
-          TRUST=$(tail -1 /tmp/trustcache.txt)
-          test -f "$TRUST"
-          TRUST_ABS=$(cd "$(dirname "$TRUST")" && pwd)/$(basename "$TRUST")
-          shasum -a 256 "$TRUST_ABS" | tee /tmp/trustcache.sha256
-          echo "TRUST_CACHE=$TRUST_ABS" >> "$GITHUB_ENV"
+          # DarwinBoot ValidTrustCaches requires the bundle layout from
+          # scripts/bundle-ipsw-trust.py (module count/offsets header + raw
+          # version-2 modules). Passing the IM4P StaticTrustCache directly made
+          # DarwinBoot refuse the kernel with EFI_COMPROMISED_DATA.
+          # Collect the three printed member paths, one per component.
+          ./unixnu ipsw fetch -D ../UniXNU-uke StaticTrustCache > /tmp/tc_static.txt
+          ./unixnu ipsw fetch -D ../UniXNU-uke Cryptex1,SystemTrustCache > /tmp/tc_system.txt
+          ./unixnu ipsw fetch -D ../UniXNU-uke Cryptex1,AppTrustCache > /tmp/tc_app.txt
+          STATIC=$(tail -1 /tmp/tc_static.txt)
+          SYSTEM=$(tail -1 /tmp/tc_system.txt)
+          APP=$(tail -1 /tmp/tc_app.txt)
+          test -f "$STATIC" && test -f "$SYSTEM" && test -f "$APP"
+          python3 scripts/bundle-ipsw-trust.py "$PWD/../trust.bundle" "$STATIC" "$SYSTEM" "$APP"
+          BUNDLE="$PWD/../trust.bundle"
+          test -f "$BUNDLE"
+          shasum -a 256 "$BUNDLE" | tee /tmp/trustcache.sha256
+          echo "TRUST_CACHE=$BUNDLE" >> "$GITHUB_ENV"
 
       - name: Configure uke-macos_defconfig and stage kernel + root policies
         working-directory: UniXNU
