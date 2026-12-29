@@ -538,6 +538,16 @@ if hid_abi_path.is_file():
             target_hdr = dst_dir / hdr.name
             if not target_hdr.exists():
                 target_hdr.symlink_to(hdr)
+    # The 26C5035r HIDDriverKit IOHIDEventService.iig includes
+    # <IOKit/hidevent/IOHIDEventService.h>, which a Mac gets from the macOS
+    # SDK but the Linux fakeroot does not carry. Mirror the open-source header
+    # at that path for the generated HIDDriverKit header and KeyboardCover.cpp.
+    hidevent_dir = hid_inc / 'IOKit/hidevent'
+    hidevent_dir.mkdir(parents=True, exist_ok=True)
+    hidevent_hdr = hidevent_dir / 'IOHIDEventService.h'
+    hidevent_src = iohid / 'IOHIDFamily/IOHIDEventService.h'
+    if hidevent_src.is_file() and not hidevent_hdr.exists() and not hidevent_hdr.is_symlink():
+        hidevent_hdr.symlink_to(hidevent_src)
     # Newer open-source IOHIDFamily drops private IOHIDEventTypes.h while IOHIDEvent.h still includes it.
     event_types_dst = hid_inc / 'IOKit/hid/IOHIDEventTypes.h'
     event_types_src = Path(__file__).resolve().parent / 'hid/IOHIDEventTypes.h'
@@ -897,6 +907,10 @@ if (KITS / 'UkeDpu9Backend.cpp').is_file():
     compile_cpp(KITS / 'UkeDpu9Backend.cpp', DPU9_OUT / 'UkeDpu9Backend.o',
                 ('-Oz', '-I', str(KITS), '-I', str(ROOT / 'drivers/GopFramebuffer'), '-I', str(dpu9_inc)))
     extra_objects.append(DPU9_OUT / 'UkeDpu9Backend.o')
+    if (KITS / 'UkeDpu9Overlay.cpp').is_file():
+        compile_cpp(KITS / 'UkeDpu9Overlay.cpp', DPU9_OUT / 'UkeDpu9Overlay.o',
+                    ('-Oz', '-I', str(KITS), '-I', str(ROOT / 'drivers/GopFramebuffer'), '-I', str(dpu9_inc)))
+        extra_objects.append(DPU9_OUT / 'UkeDpu9Overlay.o')
     if (KITS / 'UkeDpu9Sysctl.c').is_file():
         bsd_rec = json.loads((ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/kern_sysctl.o.json').read_text().rstrip().rstrip(','))
         bsd_cmd = [bsd_rec['arguments'][0], '-xc', str(KITS / 'UkeDpu9Sysctl.c'), '-o', str(DPU9_OUT / 'UkeDpu9Sysctl.o')]

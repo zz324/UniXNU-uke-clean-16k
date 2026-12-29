@@ -316,9 +316,9 @@ extern "C" volatile uint32_t native_ufs_dpu_check[8];
 // The display bank's stage 1 table: L1, then L2 for the first GiB, then one L3 table per 2 MiB of a slot.
 // The four panel slots are the built-in display; the six external slots are opt-in (uke-dp-ext-buffers) for
 // a second output and follow the panel range. Ported from the same-device mainline's dual-display DPU work.
-constexpr uint32_t kDpuWindow = 0x10000000U, kDpuPanelSlots = 4, kDpuExternalSlots = 8;
+constexpr uint32_t kDpuWindow = 0x10000000U, kDpuPanelSlots = 4, kDpuExternalSlots = 8, kDpuOverlaySlots = 4;
 constexpr uint32_t kDpuSlotBytes = 32U << 20, kDpuSlotTables = kDpuSlotBytes >> 21;
-static_assert(kDpuWindow + (kDpuPanelSlots + kDpuExternalSlots) * kDpuSlotBytes <= (1U << 30));
+static_assert(kDpuWindow + (kDpuPanelSlots + kDpuExternalSlots + kDpuOverlaySlots) * kDpuSlotBytes <= (1U << 30));
 static uint64_t *gDpuTables;
 static uintptr_t gDpuCb;
 static IOLock *gDpuLock;
@@ -344,7 +344,7 @@ static void dpuEnable (uintptr_t smmu, uintptr_t cb, uint32_t bank, uint32_t old
   (void) smmu;
   unsigned allocateExternal = 1;
   PE_parse_boot_argn ("uke-dp-ext-buffers", &allocateExternal, sizeof (allocateExternal));
-  const unsigned slots = kDpuPanelSlots + (allocateExternal == 1 ? kDpuExternalSlots : 0);
+  const unsigned slots = kDpuPanelSlots + (allocateExternal == 1 ? kDpuExternalSlots : 0) + kDpuOverlaySlots;
   const size_t bytes = (2 + slots * kDpuSlotTables) * 4096;
   // ARMv8 SMMU stage-1 L3 tables are independent 4 KiB pages; do NOT require a single
   // ~776 KiB physically contiguous buffer on 16 KiB XNU (avoids 0xdead0002 early alloc failure).
@@ -2227,10 +2227,19 @@ extern "C" uint32_t native_ufs_dpu_map (unsigned slot, const uint64_t *pages, un
   return slot < gDpuSlots ? mapDpuSlot (slot, pages, count) : 0;
 }
 
-// External slots 0..5 follow the panel range; only allocated with uke-dp-ext-buffers=1.
+// External slots 0..7 follow the panel range; only allocated with uke-dp-ext-buffers=1.
 extern "C" uint32_t uke_ufs_dpu_map_external (unsigned slot, const uint64_t *pages, unsigned count)
 {
   return slot < kDpuExternalSlots ? mapDpuSlot (kDpuPanelSlots + slot, pages, count) : 0;
+}
+
+// Dedicated 4x32 MiB MPO overlay slots (0x28000000..0x30000000 when external slots enabled),
+// disjoint from GopFramebuffer's 12-slot 0x0f0fU panel/DP pool.
+extern "C" uint32_t uke_ufs_dpu_map_overlay (unsigned slot, const uint64_t *pages, unsigned count)
+{
+  if (slot >= kDpuOverlaySlots || gDpuSlots < kDpuPanelSlots + kDpuOverlaySlots) return 0;
+  const unsigned base = gDpuSlots - kDpuOverlaySlots;
+  return mapDpuSlot (base + slot, pages, count);
 }
 
 extern "C" int native_ufs_part_find (const char *name, uint32_t *lun, uint64_t *first, uint64_t *blocks)
