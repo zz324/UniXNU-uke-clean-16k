@@ -278,6 +278,27 @@ jobs:
           mcopy -i "$UKE_OUT_DIR/payload/payload.img" ::/EFI/UniXNU/unixnu.toml /tmp/unixnu.toml
           cat /tmp/unixnu.toml
 
+      - name: Disable UniXNU auto-boot countdown (manual selection only)
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          PAYLOAD="$UKE_OUT_DIR/payload/payload.img"
+          mcopy -i "$PAYLOAD" ::/EFI/UniXNU/unixnu.toml /tmp/unixnu.toml
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('/tmp/unixnu.toml')
+          s = p.read_text()
+          if 'timeout = 3\n' in s:
+              s = s.replace('timeout = 3\n', 'timeout = -1\nfallback_timeout = 86400\n', 1)
+          p.write_text(s)
+          PY
+          mcopy -o -i "$PAYLOAD" /tmp/unixnu.toml ::/EFI/UniXNU/unixnu.toml
+          mcopy -i "$PAYLOAD" ::/EFI/UniXNU/unixnu.toml /tmp/unixnu.toml.verify
+          grep -q '^timeout = -1$' /tmp/unixnu.toml.verify
+          grep -q '^fallback_timeout = 86400$' /tmp/unixnu.toml.verify
+          echo "UniXNU auto-boot disabled; menu waits for manual selection:"
+          head -n 8 /tmp/unixnu.toml.verify
+
       - name: Download original stock vendor_boot_a.img
         run: |
           set -euo pipefail
